@@ -10,8 +10,8 @@ The main engineering focus is Part 2 of the take-home: replaying unlabelled sess
 .
 ├── ASSIGNMENT.md
 ├── artifacts/
-│   ├── rbf_svm.joblib           # original fitted SVM bundle (legacy filename; expects 14 PCs)
-│   └── rbf_svm_pipeline.joblib      # generated full inference bundle
+│   ├── rbf_svm.joblib
+│   └── rbf_svm_pipeline.joblib
 ├── data/raw/
 │   ├── sessions_train.csv
 │   └── stream_sessions.csv
@@ -19,17 +19,14 @@ The main engineering focus is Part 2 of the take-home: replaying unlabelled sess
 │   ├── data/
 │   │   ├── data_module.py
 │   │   ├── feature_pipeline.py
-│   │   └── tree_data_module.py
 │   ├── eda/
 │   ├── models/svm.py
-│   ├── models/tree_models.py       # optional XGBoost/CatBoost/LightGBM
 │   ├── export_model.py
 │   ├── streaming/
 │   │   ├── kafka_producer.py
 │   │   ├── spark_consumer.py
 │   │   └── run_pipeline.py
 │   ├── train.py
-│   └── tree_train.py               # exploratory model comparison
 ├── tests/
 ├── Dockerfile
 ├── docker-compose.yml
@@ -42,8 +39,6 @@ The main engineering focus is Part 2 of the take-home: replaying unlabelled sess
 ### Selected model
 
 The currently selected model is an RBF-kernel SVM. The saved estimator uses `C=1.0`, `gamma=0.01`, class weighting, and a `StandardScaler` over the 14 PCA components. The decision threshold stored with the model is `1.0256176014671572`, selected by maximizing F1 on the validation set.
-
-The original artifact is named `rbf_svm_9pc.joblib`, but its fitted estimator expects **14 input features**. The code checks this dimension rather than trusting the filename.
 
 ### Current feature construction
 
