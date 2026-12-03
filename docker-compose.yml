@@ -1,0 +1,50 @@
+services:
+  kafka:
+    image: apache/kafka:4.4.0
+    hostname: kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC: session-risk-events
+      STREAM_CSV_PATH: data/raw/stream_sessions.csv
+      MODEL_BUNDLE_PATH: artifacts/rbf_svm_pipeline.joblib
+      STREAM_OUTPUT_DIR: outputs/streaming
+      SPARK_VERSION: 3.5.10
+      MAX_OFFSETS_PER_TRIGGER: 250
+      STREAM_DELAY_SECONDS: 0.005
+      LOG_LEVEL: INFO
+    volumes:
+      - ./data:/app/data:ro
+      - ./reports:/app/reports:ro
+      - ./artifacts:/app/artifacts
+      - ./outputs:/app/outputs
+    depends_on:
+      kafka:
+        condition: service_healthy
+    command: ["python", "-m", "src.streaming.run_pipeline"]
+    restart: "no"
