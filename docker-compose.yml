@@ -40,7 +40,7 @@ services:
       LOG_LEVEL: INFO
     volumes:
       - ./data:/app/data:ro
-      - ./reports:/app/reports:ro
+      - ./reports:/app/reports
       - ./artifacts:/app/artifacts
       - ./outputs:/app/outputs
     depends_on:

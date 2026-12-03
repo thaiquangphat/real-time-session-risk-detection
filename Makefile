@@ -1,8 +1,13 @@
-.PHONY: build prepare-model stream test down clean help
+.PHONY: build train prepare-model stream test down clean help
 
 build:
 	docker compose build pipeline
 
+# Retrain the RBF SVM; all learned preprocessing and PCA are fitted inside CV folds.
+train: build
+	docker compose run --rm --no-deps pipeline python -m src.train
+
+# Validate the committed/generated inference artifact without refitting anything.
 prepare-model: build
 	docker compose run --rm --no-deps pipeline python -m src.export_model
 
@@ -25,9 +30,10 @@ clean:
 	rm -f outputs/scored_sessions.csv outputs/dead_letter.csv outputs/stream_summary.json
 
 help:
-	@echo "make build          Build the Python/Spark application image"
-	@echo "make prepare-model  Package the existing RBF SVM with its fitted preprocessing"
-	@echo "make stream         Start Kafka, replay the CSV, score with Spark, and stop"
-	@echo "make test           Run the preprocessing and streaming unit tests"
+	@echo "make build          Build the pinned Python/Spark application image"
+	@echo "make train          Train RBF SVM with fold-local preprocessing and PCA"
+	@echo "make prepare-model  Validate the trained inference bundle"
+	@echo "make stream         Run Kafka -> Spark -> RBF SVM replay"
+	@echo "make test           Run unit and streaming-component integration tests"
 	@echo "make down           Stop Compose services"
 	@echo "make clean          Remove generated streaming outputs"

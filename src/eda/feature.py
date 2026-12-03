@@ -1,3 +1,8 @@
+"""Exploratory PCA visualization only; model training fits PCA inside each fold.
+
+The generated PCA files are for inspection and are not consumed by src.train.
+"""
+
 
 import json
 from pathlib import Path
@@ -155,20 +160,20 @@ def analyze_pca(df: pd.DataFrame, X: np.ndarray, y: pd.Series) -> np.ndarray:
     plt.tight_layout()
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    plt.savefig(OUTPUT_DIR / "pca_2d.png", dpi=200)
+    plt.savefig(OUTPUT_DIR / "pca_exploration_2d.png", dpi=200)
     plt.show()
 
-    # save PCA training features
+    # save exploratory PCA projection
     groups = df["account_id"].astype("string").fillna("__MISSING__").to_numpy(dtype=np.str_)
-    np.savez_compressed(OUTPUT_DIR / f"pca_features.npz", X=X_pca.astype(np.float64), y=labels.astype(np.int64), groups=groups)
+    np.savez_compressed(OUTPUT_DIR / "pca_exploration.npz", X=X_pca.astype(np.float64), y=labels.astype(np.int64), groups=groups)
     feature_df = pd.DataFrame(X_pca, columns=[f"PC{i+1}" for i in range(N_COMPONENTS)])
     feature_df.insert(0, TARGET_COLUMN, labels)
-    feature_df.to_csv(OUTPUT_DIR / f"pca_features.csv", index=False)
+    feature_df.to_csv(OUTPUT_DIR / "pca_exploration.csv", index=False)
 
-    results.to_csv(OUTPUT_DIR / "pca_singular_values.csv", index=False)
+    results.to_csv(OUTPUT_DIR / "pca_exploration_singular_values.csv", index=False)
 
     print(f"\nSaved PCA features: {X_pca.shape}")
-    print(f"Saved visualization: {OUTPUT_DIR / 'pca_2d.png'}")
+    print(f"Saved visualization: {OUTPUT_DIR / 'pca_exploration_2d.png'}")
 
     return X_pca
 

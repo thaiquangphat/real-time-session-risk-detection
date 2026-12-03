@@ -1,32 +1,22 @@
+"""SVM estimators with fold-local raw feature processing and PCA."""
 
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.svm import LinearSVC, SVC
+from sklearn.svm import SVC
+
+from src.data.feature_pipeline import SessionPCAPreprocessor
 
 
-# build linear SVM
-def build_linear_svm(C: float = 1.0) -> Pipeline:
-    return Pipeline([
-        ("scaler", StandardScaler()),
-        ("svm", LinearSVC(
-            C=C,
-            penalty="l2",
-            loss="squared_hinge",
-            dual=False,
-            class_weight="balanced",
-            max_iter=20000,
-            random_state=42,
-        )),
+def build_rbf_svm(C: float = 1.0, gamma: float | str = 0.01, n_components: int = 14) -> Pipeline:
+    preprocessor = Pipeline([
+        ("features", SessionPCAPreprocessor(n_components=n_components)),
+        ("component_scaler", StandardScaler()),
     ])
-
-
-# build RBF kernel SVM
-def build_rbf_svm(C: float = 1.0, gamma: float | str = "scale") -> Pipeline:
     return Pipeline([
-        ("scaler", StandardScaler()),
-        ("svm", SVC(
+        ("preprocessor", preprocessor),
+        ("model", SVC(
+            C=float(C),
             kernel="rbf",
-            C=C,
             gamma=gamma,
             class_weight="balanced",
             cache_size=1000,

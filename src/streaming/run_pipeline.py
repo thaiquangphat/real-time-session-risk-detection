@@ -90,7 +90,7 @@ def main() -> None:
     if not stream_path.exists():
         raise FileNotFoundError(f"Stream CSV not found: {stream_path}")
     if not model_path.exists():
-        raise FileNotFoundError(f"Inference bundle not found: {model_path}. Run `make prepare-model` first.")
+        raise FileNotFoundError(f"Inference bundle not found: {model_path}. Run `make train` first to create the leakage-free inference bundle.")
 
     if output_dir.exists():
         shutil.rmtree(output_dir)

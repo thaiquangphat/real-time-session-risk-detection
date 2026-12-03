@@ -1,0 +1,1 @@
+The *_pre_feature_update.joblib files are retained historical estimators from the earlier PCA-only experiment. They do not include the updated feature engineering and must not be used for streaming. Run `make train` to create artifacts/rbf_svm_pipeline.joblib, then commit that generated bundle for submission.

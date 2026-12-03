@@ -15,7 +15,7 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from src.data.feature_pipeline import sensor_payload_is_valid
+from src.data.feature_pipeline import parse_client_ua, parse_permissions, sensor_payload_is_valid
 
 LOGGER = logging.getLogger(__name__)
 
@@ -41,7 +41,7 @@ class SparkScoringConsumer:
         self.dead_letter_batches = output_dir / "batches" / "dead_letter"
 
         if not model_path.exists():
-            raise FileNotFoundError(f"Inference model bundle not found: {model_path}. Run `make prepare-model` first.")
+            raise FileNotFoundError(f"Inference model bundle not found: {model_path}. Run `make train` first to create the model bundle.")
 
         bundle = joblib.load(model_path)
         required_keys = {"preprocessor", "model", "threshold", "metadata"}
@@ -52,6 +52,7 @@ class SparkScoringConsumer:
         self.model = bundle["model"]
         self.threshold = float(bundle["threshold"])
         self.metadata = bundle["metadata"]
+        self.feature_transformer = self.preprocessor.named_steps.get("features") if hasattr(self.preprocessor, "named_steps") else self.preprocessor
 
         expected_features = int(self.metadata["n_components"])
         if getattr(self.model, "n_features_in_", None) != expected_features:
@@ -112,7 +113,16 @@ class SparkScoringConsumer:
         if not sensor_payload_is_valid(payload):
             warnings.append("malformed_or_missing_sensor_payload")
 
-        for column in getattr(self.preprocessor, "base_numeric_columns_", []):
+        if not parse_permissions(record.get("granted_permissions")):
+            warnings.append("missing_or_empty_granted_permissions")
+
+        ua = parse_client_ua(record.get("client_ua"))
+        if not str(record.get("client_ua", "")).strip():
+            warnings.append("missing_client_ua")
+        elif ua["client_ua_format"] == "unknown":
+            warnings.append("unrecognized_client_ua_format")
+
+        for column in getattr(self.feature_transformer, "base_numeric_columns_", []):
             value = record.get(column)
             if value is None or str(value).strip() == "":
                 continue

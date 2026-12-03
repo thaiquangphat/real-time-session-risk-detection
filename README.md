@@ -1,8 +1,6 @@
-# Session Risk Scoring
+# Real-Time Session Risk Detection
 
-A small end-to-end session-risk project. The selected model is the **RBF-kernel SVM** trained on 14 PCA components. The repository also contains linear-SVM and optional XGBoost/CatBoost/LightGBM experiments, but the streaming application serves only the selected RBF SVM.
-
-The main engineering focus is Part 2 of the take-home: replaying unlabelled sessions through Kafka, scoring them with the saved model in Spark Structured Streaming, and surviving malformed feature values without stopping the stream.
+An end-to-end session-risk classification and streaming inference project. The selected model is an **RBF-kernel SVM**. The main engineering focus is deliberate feature extraction from raw session fields, leakage-aware evaluation, and replaying unlabelled sessions through Kafka and Spark Structured Streaming.
 
 ## Repository layout
 
@@ -10,23 +8,25 @@ The main engineering focus is Part 2 of the take-home: replaying unlabelled sess
 .
 ├── ASSIGNMENT.md
 ├── artifacts/
-│   ├── rbf_svm.joblib
-│   └── rbf_svm_pipeline.joblib
+│   ├── rbf_svm_pipeline.joblib 
 ├── data/raw/
 │   ├── sessions_train.csv
 │   └── stream_sessions.csv
+├── reports/
+│   ├── eda/                                # exploratory outputs only
+│   └── model/                              # generated CV and evaluation reports
 ├── src/
 │   ├── data/
-│   │   ├── data_module.py
-│   │   ├── feature_pipeline.py
+│   │   ├── data_module.py                  # raw data loading and account-group splits
+│   │   └── feature_pipeline.py              # fold-local feature engineering and PCA
 │   ├── eda/
 │   ├── models/svm.py
-│   ├── export_model.py
+│   ├── export_model.py                     # validate the trained inference bundle
 │   ├── streaming/
 │   │   ├── kafka_producer.py
 │   │   ├── spark_consumer.py
 │   │   └── run_pipeline.py
-│   ├── train.py
+│   └── train.py
 ├── tests/
 ├── Dockerfile
 ├── docker-compose.yml
@@ -34,47 +34,71 @@ The main engineering focus is Part 2 of the take-home: replaying unlabelled sess
 └── requirements.txt
 ```
 
-## Part 1 — Model and evaluation
+## Part 1 — Feature engineering and model
 
-### Selected model
+### Feature engineering
 
-The currently selected model is an RBF-kernel SVM. The saved estimator uses `C=1.0`, `gamma=0.01`, class weighting, and a `StandardScaler` over the 14 PCA components. The decision threshold stored with the model is `1.0256176014671572`, selected by maximizing F1 on the validation set.
+The training code starts from raw rows in `sessions_train.csv`. It does not consume the precomputed PCA matrix in `reports/eda`. The transformer in `src/data/feature_pipeline.py` engineers the four raw fields called out in the assignment:
 
-### Current feature construction
+| Raw field | Derived features |
+|---|---|
+| `sensor_payload` | Per-sensor availability indicators; numeric `mean`, `var`, and `n` statistics; total sensor count and coverage ratio. Malformed or absent JSON becomes missing sensor statistics plus explicit availability features. |
+| `event_ts` | Cyclical hour-of-day, day-of-week, and month features; weekend indicator; missing-timestamp indicator. Parsing is explicitly UTC. |
+| `granted_permissions` | Multi-hot indicators for permission tokens observed in the current training fold; permission count; unknown-permission count; missing/empty indicator. Unseen validation/stream permissions are represented through the unknown count. |
+| `client_ua` | Extracted semantic version (major/minor/patch); missing-version indicator; normalized OS family, build channel and formatting convention (`slash`, `dash`, `space_v`, `unknown`). |
 
-The existing EDA feature script:
+The original numerical fields and three original categorical fields (`connection_type`, `os_family`, `app_build_channel`) are retained. Numeric missing values are median-imputed; numeric and one-hot features are standardized; PCA retains 14 components. Unknown categorical values are handled with `OneHotEncoder(handle_unknown="ignore")`.
 
-1. Keeps the original numerical columns.
-2. Parses `sensor_payload` and extracts each reported sensor's numerical `mean`, `var`, and `n` values.
-3. Median-imputes numerical missing values and standardizes the numerical columns.
-4. One-hot encodes `connection_type`, `os_family`, and `app_build_channel`, then standardizes the encoded columns.
-5. Concatenates the numerical and categorical matrices and fits PCA, retaining the first 14 components.
+### Leakage-aware evaluation
 
-The serving preprocessor in `src/data/feature_pipeline.py` reproduces those operations. `src/export_model.py` rebuilds the transformation from the supplied training CSV and checks it against `reports/eda/pca_features.npz` before producing the full inference artifact. The check is intentional: it prevents a subtly different preprocessor from being deployed with the fitted SVM.
+`src/data/data_module.py` loads the raw DataFrame and labels. Account IDs are kept separately for grouping and are not model features. The train, validation and test partitions are disjoint by `account_id`; the split helper samples candidate group holdouts and chooses one close to the requested split size and overall positive prevalence.
 
-**Known Part 1 limitation:** the selected model's current feature matrix does not derive features from `event_ts`, `granted_permissions`, or `client_ua`. Those fields are not used by the trained model. The assignment calls out all four raw fields as feature-engineering opportunities; only `sensor_payload` is currently incorporated. This is a real limitation, not something the serving code pretends to solve. Adding those fields requires a new training/evaluation run and a new model artifact.
+The RBF SVM is trained through an sklearn `Pipeline`:
 
-**Evaluation limitation:** the existing PCA was fitted on the full training feature matrix before the account-grouped train/validation/test split. The target labels were not used to fit PCA, but the held-out feature distributions influenced the PCA directions. A stricter next iteration would fit imputation, scaling, encoding and PCA inside each training fold, then refit the full transformer on training data only.
+```text
+raw session DataFrame
+        |
+        v
+SessionPCAPreprocessor
+  - parse and engineer raw fields
+  - fit median imputer
+  - fit numerical scaler
+  - fit one-hot encoder and categorical scaler
+  - fit PCA (14 components)
+        |
+        v
+PCA-component scaler
+        |
+        v
+RBF SVC (class_weight="balanced")
+```
 
-### Evaluation choice and current results
+**PCA leakage is addressed in the current training path.** The entire preprocessing transformer—including permission vocabulary, imputation, encoding, scaling and PCA—is fitted inside each CV fold using only that fold's training partition. After hyperparameter selection, a new pipeline is fitted on the training split only. The validation split selects the decision threshold (maximum F1); the held-out test split is evaluated once using that fixed threshold. The model is not refitted on train plus validation after threshold selection, so the threshold remains associated with the exact fitted model that is saved and served.
 
-The positive class is rare (about 4.2%), so Average Precision is used as the primary model-selection metric instead of accuracy. Account IDs are used for grouped splitting and grouped cross-validation to reduce account overlap between training and evaluation partitions. The decision threshold is selected on validation data and then held fixed for the held-out test evaluation.
+Cross-validation uses four-fold `StratifiedGroupKFold` to avoid account overlap. Four folds are used because the training set contains a small number of accounts with concentrated positive labels; this fold count gives a more balanced positive prevalence across held-out account groups than five folds for this dataset. Average Precision is the primary hyperparameter-selection metric because the positive class is rare. The initial search is intentionally small (`C` in 0.1, 1, 10 and `gamma` in 0.001, 0.01, 0.1); model tuning is not the main objective of this assignment.
 
-The checked-in `reports/model/svm_comparison.csv` records these RBF SVM results:
+### Model artifact and current experiment status
 
-| Metric | Result |
-|---|---:|
-| Cross-validation Average Precision | 0.7459 |
-| Validation Average Precision | 0.7632 |
-| Test Average Precision | 0.8822 |
-| Test ROC-AUC | 0.9797 |
-| Test precision, positive class | 0.8211 |
-| Test recall, positive class | 0.8387 |
-| Test F1, positive class | 0.8298 |
+Run `make train` to create:
 
-These are the results from the current saved experiment, not a promise of performance on a new production population. The stream file contains different accounts from the training file and is intended for the scoring pipeline; its held labels are not used at inference time.
+```text
+artifacts/rbf_svm_pipeline.joblib
+```
 
-The least certain aspects are the incomplete engineering of three raw fields, the pre-split PCA fitting noted above, and how well the threshold transfers to future data with a potentially different fraud prevalence.
+The bundle contains the fitted raw-to-PCA preprocessor, fitted RBF SVM, validation-selected threshold, chosen hyperparameters and metadata. The existing `*_pre_feature_update.joblib` files are preserved only as historical artifacts from the earlier PCA-only experiment; they are **not compatible with the updated feature pipeline and are not used for streaming**.
+
+Training also writes:
+
+```text
+reports/model/rbf_cv_results.csv
+reports/model/rbf_precision_recall_curve.png
+reports/model/rbf_metrics.json
+reports/model/svm_comparison.csv
+```
+
+The metrics in those files are generated by the updated leakage-aware pipeline when `make train` is run. Earlier PCA-only metrics are retained under `reports/model/legacy_pca_only/` and should not be presented as results for the updated pipeline.
+
+The SVM `risk_score` is its `decision_function` margin, **not a calibrated probability** and not constrained to [0, 1]. Larger values indicate stronger evidence for label 1. The stored threshold turns the margin into `predicted_label`.
 
 ## Part 2 — Kafka and Spark Structured Streaming
 
@@ -86,101 +110,108 @@ stream_sessions.csv (unlabelled)
           v
 Python Kafka producer
   - one JSON envelope per row
-  - preserves source row order
-  - appends an end-of-stream marker
+  - deterministic record_id
+  - sends end-of-stream marker
           |
           v
 Kafka topic (one partition for ordered replay)
           |
           v
 Spark Structured Streaming Kafka source
-  - micro-batches, checkpointed offsets
-  - maxOffsetsPerTrigger bounds each batch
+  - checkpointed offsets
+  - bounded micro-batches
           |
           v
-foreachBatch inference on the Spark driver
-  - reconstruct 14 PCA features
-  - apply the packaged RBF SVM
-  - apply the validation-selected threshold
+foreachBatch inference
+  - same fitted raw feature transformer and PCA
+  - same RBF SVM
+  - same validation-selected threshold
           |
-          +------------------------+
-          |                        |
-          v                        v
-scored_sessions.csv          dead_letter.csv
+          +-------------------------+
+          |                         |
+          v                         v
+scored_sessions.csv           dead_letter.csv
 ```
 
-The pipeline uses a single-broker Kafka KRaft container and local-mode Spark. This is intentionally small enough to run on a developer machine and sufficient for the 4,430-row replay file. Spark reads from Kafka in micro-batches; the inference callback processes at most the configured number of offsets per trigger (250 by default).
+The pipeline uses a single-broker Kafka KRaft container and local-mode Spark. This is intentionally compact enough for a developer machine and for the 4,430-row replay. Spark reads Kafka in micro-batches; `maxOffsetsPerTrigger` is 250 by default. A single Kafka partition preserves the source replay order.
 
-The producer publishes a deterministic `record_id` with each session and sends an end marker after the final row. The Spark job stops only after that marker has passed through inference and the batch output has been written. Each replay uses a fresh, single-partition topic; the runner deletes that temporary topic after the query stops.
+The producer publishes each source row with a deterministic `record_id`, then publishes an end marker. The consumer stops only after the end marker has passed through a Spark batch. Each replay uses a fresh run-scoped topic and checkpoint. Batch outputs are written to deterministic batch-ID JSONL files using atomic replacement, then assembled and deduplicated by `record_id` into final CSVs.
 
-### Model artifact and inference
+### Output
 
-`artifacts/rbf_svm_9pc.joblib` contains the fitted SVM estimator, but not the preprocessing that creates its 14 inputs. Run `make prepare-model` to generate `artifacts/rbf_svm_pipeline.joblib`. This bundles:
+`outputs/streaming/scored_sessions.csv` includes at least:
 
-- the fitted imputer, numerical scaler, one-hot encoder and categorical scaler;
-- the fitted PCA transformation, retaining the first 14 components;
-- the existing fitted RBF SVM;
-- the validation-selected decision threshold and metadata.
+- `session_id`
+- `risk_score` (SVM decision margin)
+- `predicted_label`
+- `decision_threshold`
+- `risk_score_type`
+- `quality_warnings`
+- `status`
 
-No model training is performed by `make prepare-model`. It reconstructs the preprocessing using the supplied training file and verifies the reconstructed training PCA matrix against the saved NPZ before writing the artifact. The generated `rbf_svm_pipeline.joblib` should be committed to the public repository before submission.
+`outputs/streaming/dead_letter.csv` contains invalid envelopes and records that still cannot be scored after row-level retry. `stream_summary.json` reports input, scored, dead-letter, warning and positive-prediction counts.
 
-The output field `risk_score` is the SVM `decision_function` margin. It is **not a calibrated probability** and is not constrained to the range 0–1. Higher scores indicate a stronger prediction for the suspicious class. `predicted_label` applies the stored validation threshold.
+The stream file is unlabelled at inference time. Therefore the streaming run cannot calculate accuracy, precision, recall, F1 or ROC-AUC without the separately held ground-truth labels. The assignment says those labels are held by the company. Streaming predictions can be joined to those labels by `session_id` for offline scoring when the labels are made available; the project does not treat predictions as ground truth.
 
-### Malformed-record and failure behaviour
+### Failure handling
 
-- **Malformed `sensor_payload`:** the parser returns no sensor statistics for that record. The fitted median imputer fills the missing sensor features, and the row is still scored with a quality warning.
-- **Missing or invalid timestamp:** the current SVM does not use `event_ts` as a model feature. The row is still scored and receives a quality warning.
-- **Text in a numerical field:** the serving transformer coerces non-numeric values to missing values; the fitted median imputer handles them. A quality warning is included in the scored row.
-- **Unknown categorical value:** the fitted one-hot encoder uses `handle_unknown="ignore"`; the row can still be transformed.
-- **Invalid Kafka envelope or inference failure for an individual row:** the row is written to the dead-letter output, and processing continues with other records.
-- **Model bundle missing, unreadable or dimensionally incompatible:** the application fails fast before it starts consuming. It does not silently emit fabricated scores.
-- **Consumer falls behind:** Kafka retains the published messages while Spark processes bounded micro-batches. The Spark checkpoint records query progress during the run; the producer does not need to wait for each individual score.
-
-Batch outputs are written to deterministic batch-ID files using atomic replacement. The final CSV files are assembled from those files and deduplicated by `record_id`. The replay runner uses a fresh run-scoped Kafka topic and checkpoint for each invocation, so rerunning the assignment replays the source CSV from the beginning and rebuilds the outputs.
+- **Malformed `sensor_payload`:** parsed as no sensor readings; fitted imputation handles the absent statistics and the scored row receives a quality warning.
+- **Missing/invalid `event_ts`:** temporal features become missing and are imputed; the row receives a warning.
+- **Missing permissions or malformed/unknown `client_ua`:** missing/unknown indicators are created; the row remains scoreable and receives a warning where appropriate.
+- **Text in a numerical field:** coerced to missing, handled by the fitted median imputer and reported as a quality warning.
+- **Unknown categorical values:** ignored by the fitted one-hot encoder rather than crashing inference.
+- **Invalid Kafka envelope or a record that still fails inference:** sent to the dead-letter file; other records in the same batch continue.
+- **Missing, unreadable or incompatible model bundle:** the consumer fails fast before starting the stream; it does not emit fabricated scores.
+- **Consumer falls behind:** Kafka retains the published messages while Spark processes bounded batches. The producer does not need to wait for an individual prediction.
 
 ### Trade-offs and production gaps
 
 This is a demonstration pipeline, not a highly available production service:
 
 - Kafka has one broker and one partition; there is no broker replication or failover.
-- Spark runs in local mode with a single driver. `foreachBatch` collects each bounded micro-batch to the driver for scikit-learn inference. That is appropriate for this small replay, not for high throughput.
-- The local Kafka setup has no authentication or TLS, and the broker does not use a persistent volume.
-- The output is a local CSV/dead-letter file sink, not a transactional database or object store.
-- The score is an uncalibrated SVM margin, not a probability.
+- Spark runs locally with a single driver. `foreachBatch` collects each bounded micro-batch to the driver for scikit-learn inference. This is appropriate for this replay size, not high throughput.
+- Kafka has no authentication/TLS and no persistent broker volume.
+- Output is written to local CSV/dead-letter files rather than a transactional database or object store.
+- The SVM margin is not calibrated as a probability.
 
-At substantially higher volume, I would add multiple Kafka partitions, a persistent broker cluster, distributed inference using Spark partition-level processing or a dedicated model-serving service, a durable idempotent sink, metrics/alerts for consumer lag and dead-letter rates, schema versioning, authentication/TLS, and model/version monitoring. The current single-partition replay is deliberate because preserving the CSV's event order and making the demo easy to run matter more here than parallel throughput.
+At substantially higher volume, I would add replicated Kafka brokers and multiple partitions, distributed inference or a dedicated model-serving service, a durable idempotent sink, consumer-lag and dead-letter monitoring, schema versioning, TLS/authentication, and model/version monitoring.
 
 ## Part 3 — Make it runnable
 
 ### Prerequisites
 
-- Docker Engine/Desktop with Docker Compose v2. The official Apache Kafka Docker guide requires Docker 20.10.4 or later.
-- `make` and a shell.
-- Internet access on the first build/run, so Docker can pull the pinned images/packages and Spark can resolve the Kafka connector from Maven Central.
+- Docker Engine/Desktop with Docker Compose v2.
+- A shell and `make`.
+- Internet access for the initial Docker build and Spark's Kafka connector download.
 
-Python 3.11 and OpenJDK 17 are installed inside the application container. The Python dependencies are pinned in `requirements.txt`; Spark 3.5.10 uses the matching `spark-sql-kafka-0-10_2.12` connector. No host-side JDK or Python environment is required for the documented Make targets.
+The container uses Python 3.11 and OpenJDK 17. Python dependencies are pinned in `requirements.txt`; Spark 3.5.10 uses the matching `spark-sql-kafka-0-10_2.12` connector. No host-side Python environment or JDK is required for the documented Make targets. On Windows, run the Make commands from WSL or another shell with `make` installed.
 
-### How to run
+### First-time development / retraining
 
-From a fresh checkout, run these commands in order:
+The revised feature set and leakage-free PCA require a new model fit. From the repository root:
 
 ```bash
-# 1. Build the pinned application image
+# 1. Build the pinned app image
 make build
 
-# 2. Package the selected RBF SVM with its complete preprocessing
+# 2. Train and evaluate the updated RBF SVM
+make train
+
+# 3. Verify the newly created model artifact
 make prepare-model
 
-# 3. Run the Kafka -> Spark replay and scoring pipeline
-make stream
-
-# 4. Run the included unit tests
+# 4. Run unit and streaming-component integration tests
 make test
+
+# 5. Run Kafka -> Spark -> RBF SVM replay
+make stream
 ```
 
-`make stream` also runs `make prepare-model`, so step 2 can be omitted when using the single-command workflow. It starts Kafka, waits for the broker health check, starts Spark Structured Streaming, replays `data/raw/stream_sessions.csv`, waits for the end marker, writes the outputs and shuts down the Compose services.
+`make train` creates `artifacts/rbf_svm_pipeline.joblib`; it does not use the legacy PCA-only estimators. After successful training and verification, **commit the generated inference bundle** so the submitted public repository contains the trained model artifact, as required by the assignment. A clean checkout with the committed bundle can run `make build`, `make prepare-model`, `make stream`, and `make test` without retraining.
 
-Expected outputs on the host:
+`make stream` validates the trained bundle, starts Kafka, waits for the broker health check, starts Spark Structured Streaming, replays `data/raw/stream_sessions.csv`, waits for the end marker, writes outputs, and shuts down the Compose services.
+
+Expected outputs:
 
 ```text
 artifacts/rbf_svm_pipeline.joblib
@@ -192,32 +223,30 @@ outputs/streaming/
 └── batches/
 ```
 
-The scored CSV contains at least `session_id` and `risk_score`, plus the decision threshold, predicted label, source record ID and data-quality warnings. The replay input has 4,430 records. The included preprocessing tests verify that all 4,430 supplied rows (including the intentionally malformed sensor JSON, missing timestamp and non-numeric values) can be transformed and scored; those cases should therefore appear in `scored_sessions.csv` with quality warnings rather than requiring dead-lettering. Invalid Kafka envelopes or rows that still fail inference are listed in `dead_letter.csv`.
+The supplied stream has 4,430 rows. Malformed sensor JSON, missing timestamps and non-numeric values should be scored with quality warnings when their remaining features permit inference. Invalid envelopes or records that still fail inference are listed in `dead_letter.csv`.
 
-The tree-model scripts are optional experiments and are not required by the streaming application. To install their extra dependencies and run that comparison separately:
-
-```bash
-pip install -r requirements-experiments.txt
-python -m src.tree_train
-```
-
-Useful additional commands:
+Useful commands:
 
 ```bash
 make down      # stop Compose services
 make clean     # remove generated streaming outputs
-make help      # list Make targets
+make help      # list targets
 ```
 
-## Reproducibility notes
+## Tests and verification
 
-- The original SVM artifact was saved with scikit-learn 1.5.2. The Docker image pins the same version before loading and packaging it.
-- The model bundle exporter refuses to proceed if it detects a scikit-learn artifact-version mismatch or if reconstructed PCA inputs differ from the saved training matrix.
-- The generated full inference bundle is a build artifact and should be added to version control after `make prepare-model`.
-- The source data and original SVM artifact are included. No training or hyperparameter search is required to run the stream.
+The automated tests cover:
 
-## References
+- parsing of sensor JSON, permission strings and client user-agent formats;
+- creation of timestamp, permission and user-agent features;
+- fitting PCA only on the selected training partition;
+- account-disjoint data splits;
+- raw-to-PCA-to-RBF scoring for all 4,430 stream rows;
+- Kafka producer record and end-marker publishing (using a test double);
+- Spark batch envelope parsing, row-level dead-letter handling, end-marker handling and final output completeness (using a test double for the Spark DataFrame boundary).
 
-- [Apache Spark 3.5.10 Structured Streaming + Kafka integration](https://spark.apache.org/docs/3.5.10/structured-streaming-kafka-integration.html)
-- [Apache Spark 3.5.10 installation and runtime requirements](https://spark.apache.org/docs/3.5.10/api/python/getting_started/install.html)
-- [Apache Kafka 4.4 Docker guide](https://kafka.apache.org/44/getting-started/docker/)
+These component integration tests do not replace the required real Docker/Kafka/Spark clean-machine run. Before submission, run `make stream` on a machine with Docker and confirm that the summary reports 4,430 total processed session records (scored plus dead-letter) and that the output files are present.
+
+## Least certain aspects
+
+The main uncertainty is generalization to future sessions and accounts beyond the supplied synthetic data. The positive class is rare, account-grouped evaluation reduces account overlap, and PCA is now fitted only within training folds; nevertheless, feature drift, synthetic-data patterns and the use of an uncalibrated SVM margin may limit transfer to production. The stream's hidden labels are required to measure actual streaming precision/recall after scoring.

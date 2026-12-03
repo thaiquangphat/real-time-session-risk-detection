@@ -1,27 +1,7 @@
-cat >> .gitignore <<'EOF'
-
-# Python
 .venv/
-venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
-
-# Environment and credentials
-.env
-.env.*
-!.env.example
-
-# IDE
-.vscode/
-.idea/
-
-# Generated streaming outputs
-outputs/streaming/
-spark-warehouse/
-metastore_db/
-
-# OS
-.DS_Store
-Thumbs.db
-EOF
+.sparkStaging/
+outputs/streaming/checkpoint/
+outputs/streaming/batches/
