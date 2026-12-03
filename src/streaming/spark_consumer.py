@@ -16,6 +16,24 @@ import numpy as np
 import pandas as pd
 
 from src.data.feature_pipeline import parse_client_ua, parse_permissions, sensor_payload_is_valid
+from src.streaming.metrics import (
+    BATCH_DURATION,
+    BATCHES_PROCESSED,
+    CONSUMER_UP,
+    DECISION_SCORE,
+    END_MARKER_SEEN,
+    INFERENCE_DURATION,
+    KAFKA_MESSAGES_RECEIVED,
+    LAST_BATCH_TIMESTAMP,
+    MODEL_THRESHOLD,
+    PREDICTIONS,
+    QUALITY_WARNINGS,
+    RECORDS_DEAD_LETTERED,
+    RECORDS_PER_BATCH,
+    RECORDS_RECEIVED,
+    RECORDS_SCORED,
+    start_metrics_server,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +55,8 @@ class SparkScoringConsumer:
         self.end_seen = threading.Event()
         self.query = None
         self.spark = None
+        self.metrics_server = None
+        self.metrics_thread = None
         self.scored_batches = output_dir / "batches" / "scored"
         self.dead_letter_batches = output_dir / "batches" / "dead_letter"
 
@@ -67,6 +87,12 @@ class SparkScoringConsumer:
     def start(self) -> None:
         from pyspark.sql import SparkSession
 
+        if os.getenv("PROMETHEUS_METRICS_ENABLED", "true").lower() == "true":
+            metrics_port = int(os.getenv("PROMETHEUS_METRICS_PORT", "8000"))
+            self.metrics_server, self.metrics_thread = start_metrics_server(metrics_port)
+            MODEL_THRESHOLD.set(self.threshold)
+            LOGGER.info("Prometheus application metrics available on port %s", metrics_port)
+
         spark_version = os.getenv("SPARK_VERSION", "3.5.10")
         kafka_package = f"org.apache.spark:spark-sql-kafka-0-10_2.12:{spark_version}"
         self.spark = (
@@ -74,7 +100,11 @@ class SparkScoringConsumer:
             .master(os.getenv("SPARK_MASTER", "local[2]"))
             .config("spark.jars.packages", kafka_package)
             .config("spark.sql.shuffle.partitions", "2")
-            .config("spark.ui.enabled", "false")
+            .config("spark.ui.enabled", os.getenv("SPARK_UI_ENABLED", "true"))
+            .config("spark.ui.port", os.getenv("SPARK_UI_PORT", "4040"))
+            .config("spark.sql.streaming.metricsEnabled", "true")
+            .config("spark.metrics.conf.*.sink.prometheusServlet.class", "org.apache.spark.metrics.sink.PrometheusServlet")
+            .config("spark.metrics.conf.*.sink.prometheusServlet.path", "/metrics/prometheus")
             .getOrCreate()
         )
         self.spark.sparkContext.setLogLevel("WARN")
@@ -101,6 +131,8 @@ class SparkScoringConsumer:
             .trigger(processingTime="1 second")
             .start()
         )
+        CONSUMER_UP.set(1)
+        END_MARKER_SEEN.set(0)
         LOGGER.info("Spark Structured Streaming started; topic=%s", self.topic)
 
     def _quality_warnings(self, record: dict[str, Any]) -> list[str]:
@@ -208,7 +240,9 @@ class SparkScoringConsumer:
         os.replace(temporary_path, path)
 
     def process_batch(self, batch_df, batch_id: int) -> None:
+        batch_started = time.perf_counter()
         rows = batch_df.select("kafka_key", "value", "partition", "offset").collect()
+        KAFKA_MESSAGES_RECEIVED.inc(len(rows))
         session_records = []
         dead_letters = []
         end_marker_seen = False
@@ -240,7 +274,11 @@ class SparkScoringConsumer:
                     "raw_record": str(raw_message)[:2000],
                 })
 
+        records_received = len(session_records) + len(dead_letters)
+        inference_started = time.perf_counter()
         scored, inference_failures = self._score_records(session_records)
+        inference_elapsed = time.perf_counter() - inference_started
+        INFERENCE_DURATION.observe(inference_elapsed)
         dead_letters.extend(inference_failures)
 
         if scored:
@@ -248,9 +286,32 @@ class SparkScoringConsumer:
         if dead_letters:
             self._atomic_write_jsonl(self.dead_letter_batches / f"batch-{batch_id:08d}.jsonl", dead_letters)
 
+        # Update counters only after the corresponding batch outputs are written.
+        RECORDS_RECEIVED.inc(records_received)
+        RECORDS_SCORED.inc(len(scored))
+        RECORDS_DEAD_LETTERED.inc(len(dead_letters))
+        RECORDS_PER_BATCH.observe(records_received)
+        BATCHES_PROCESSED.inc()
+
+        for item in scored:
+            prediction = "suspicious" if item["predicted_label"] == 1 else "normal"
+            PREDICTIONS.labels(prediction=prediction).inc()
+            DECISION_SCORE.observe(float(item["risk_score"]))
+            warning_values = [value for value in item.get("quality_warnings", "").split("|") if value]
+            if warning_values:
+                for warning in warning_values:
+                    warning_type = "non_numeric_field" if warning.startswith("non_numeric:") else warning
+                    QUALITY_WARNINGS.labels(warning_type=warning_type).inc()
+
+        elapsed = time.perf_counter() - batch_started
+        BATCH_DURATION.observe(elapsed)
+        LAST_BATCH_TIMESTAMP.set(time.time())
+        if end_marker_seen:
+            END_MARKER_SEEN.set(1)
+
         LOGGER.info(
-            "micro-batch=%s received=%s scored=%s dead_letter=%s",
-            batch_id, len(rows), len(scored), len(dead_letters),
+            "micro-batch=%s received=%s scored=%s dead_letter=%s duration=%.3fs",
+            batch_id, records_received, len(scored), len(dead_letters), elapsed,
         )
         if end_marker_seen:
             self.end_seen.set()
@@ -271,6 +332,14 @@ class SparkScoringConsumer:
             self.query.awaitTermination(30)
         if self.spark is not None:
             self.spark.stop()
+        CONSUMER_UP.set(0)
+        if self.metrics_server is not None:
+            self.metrics_server.shutdown()
+            self.metrics_server.server_close()
+            if self.metrics_thread is not None:
+                self.metrics_thread.join(timeout=2)
+            self.metrics_server = None
+            self.metrics_thread = None
 
     def finalize_outputs(self) -> dict:
         self.output_dir.mkdir(parents=True, exist_ok=True)

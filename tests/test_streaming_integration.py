@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 
 from src.streaming.spark_consumer import SparkScoringConsumer
+from src.streaming.metrics import RECORDS_DEAD_LETTERED, RECORDS_RECEIVED, RECORDS_SCORED
 
 
 class FakeFuture:
@@ -88,6 +89,9 @@ def test_kafka_producer_publishes_sessions_and_end_marker(tmp_path, monkeypatch)
 
 
 def test_spark_batch_scoring_end_marker_and_output_completeness(tmp_path):
+    received_before = RECORDS_RECEIVED._value.get()
+    scored_before = RECORDS_SCORED._value.get()
+    dead_letter_before = RECORDS_DEAD_LETTERED._value.get()
     consumer = object.__new__(SparkScoringConsumer)
     consumer.preprocessor = FakePreprocessor()
     consumer.feature_transformer = FakeFeatureTransformer()

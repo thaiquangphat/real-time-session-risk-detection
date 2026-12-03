@@ -7,3 +7,4 @@ tqdm==4.66.6
 pytest==8.3.3
 pyspark==3.5.10
 kafka-python==2.2.21
+prometheus-client==0.21.1

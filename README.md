@@ -8,7 +8,8 @@ An end-to-end session-risk classification and streaming inference project. The s
 .
 ├── ASSIGNMENT.md
 ├── artifacts/
-│   ├── rbf_svm_pipeline.joblib 
+│   ├── rbf_svm_pre_feature_update.joblib   # legacy model; not used by streaming
+│   └── linear_svm_pre_feature_update.joblib # legacy comparison; not used by streaming
 ├── data/raw/
 │   ├── sessions_train.csv
 │   └── stream_sessions.csv
@@ -24,9 +25,13 @@ An end-to-end session-risk classification and streaming inference project. The s
 │   ├── export_model.py                     # validate the trained inference bundle
 │   ├── streaming/
 │   │   ├── kafka_producer.py
+│   │   ├── metrics.py                  # Prometheus application metrics
 │   │   ├── spark_consumer.py
 │   │   └── run_pipeline.py
 │   └── train.py
+├── monitoring/
+│   ├── prometheus.yml
+│   └── grafana/                        # provisioned data source and dashboard
 ├── tests/
 ├── Dockerfile
 ├── docker-compose.yml
@@ -153,6 +158,26 @@ The producer publishes each source row with a deterministic `record_id`, then pu
 
 The stream file is unlabelled at inference time. Therefore the streaming run cannot calculate accuracy, precision, recall, F1 or ROC-AUC without the separately held ground-truth labels. The assignment says those labels are held by the company. Streaming predictions can be joined to those labels by `session_id` for offline scoring when the labels are made available; the project does not treat predictions as ground truth.
 
+### Live monitoring dashboard
+
+The replay includes a lightweight observability stack:
+
+- **Prometheus** scrapes application metrics from the scoring consumer at `pipeline:8000/metrics` every second and retains seven days of time series in a named Docker volume.
+- **Grafana** uses the provisioned Prometheus data source and loads the `Session Risk — Streaming Monitor` dashboard automatically.
+- **Spark Web UI** is exposed on port `4040` for stages, jobs, tasks and Structured Streaming execution details. Spark's Prometheus metrics servlet is also enabled and scraped separately (Spark documents this servlet sink as experimental).
+
+The dashboard includes records received/scored/dead-lettered, normal and suspicious prediction counts, scoring throughput, micro-batch and inference latency quantiles, data-quality warning rates, decision-score quantiles, the stored decision threshold, and monitoring-target health. The RBF SVM score is a decision margin, so the score-distribution panel must not be interpreted as probability calibration.
+
+Start the dashboard independently with `make monitor-up`, or let `make stream` start it automatically. Open:
+
+- Grafana: `http://localhost:3000` (local default login: `admin` / `admin`; set `GRAFANA_ADMIN_PASSWORD` to override it).
+- Prometheus: `http://localhost:9090`.
+- Spark Web UI while the replay is running: `http://localhost:4040`.
+
+`make stream` runs only the pipeline and its Kafka dependency; Grafana and Prometheus remain running after the finite replay completes. Prometheus stores the samples in a named volume, so the dashboard can still be inspected after the scoring process exits. Use `make monitor-down` to stop just the monitoring services while retaining their stored data; `make down` stops all Compose services but also preserves named volumes unless `-v` is explicitly supplied.
+
+This is application- and Spark-level monitoring for the assignment replay. It does not provide full Kafka broker/JMX telemetry, host-level monitoring, alert delivery, or production-grade log aggregation.
+
 ### Failure handling
 
 - **Malformed `sensor_payload`:** parsed as no sensor readings; fitted imputation handles the absent statistics and the scored row receives a quality warning.
@@ -180,7 +205,7 @@ At substantially higher volume, I would add replicated Kafka brokers and multipl
 
 ### Prerequisites
 
-- Docker Engine/Desktop with Docker Compose v2.
+- Docker Engine/Desktop with Docker Compose v2.20 or later (`docker compose up --wait` is used to wait for Kafka's health check).
 - A shell and `make`.
 - Internet access for the initial Docker build and Spark's Kafka connector download.
 
@@ -203,13 +228,14 @@ make prepare-model
 # 4. Run unit and streaming-component integration tests
 make test
 
-# 5. Run Kafka -> Spark -> RBF SVM replay
+# 5. Start monitoring, then run Kafka -> Spark -> RBF SVM replay
+make monitor-up   # optional; make stream also starts it
 make stream
 ```
 
 `make train` creates `artifacts/rbf_svm_pipeline.joblib`; it does not use the legacy PCA-only estimators. After successful training and verification, **commit the generated inference bundle** so the submitted public repository contains the trained model artifact, as required by the assignment. A clean checkout with the committed bundle can run `make build`, `make prepare-model`, `make stream`, and `make test` without retraining.
 
-`make stream` validates the trained bundle, starts Kafka, waits for the broker health check, starts Spark Structured Streaming, replays `data/raw/stream_sessions.csv`, waits for the end marker, writes outputs, and shuts down the Compose services.
+`make stream` validates the trained bundle, starts Prometheus and Grafana, waits for Kafka to become healthy, then starts the pipeline as a one-shot container and follows its logs. When the replay finishes, it stops Kafka and returns the pipeline's exit status; Grafana and Prometheus remain running so you can inspect the stored metrics.
 
 Expected outputs:
 
@@ -228,10 +254,14 @@ The supplied stream has 4,430 rows. Malformed sensor JSON, missing timestamps an
 Useful commands:
 
 ```bash
-make down      # stop Compose services
-make clean     # remove generated streaming outputs
-make help      # list targets
+make monitor-up    # start Grafana and Prometheus
+make monitor-down  # stop monitoring only; retain metrics volume
+make down          # stop all Compose services; retain named volumes
+make clean         # remove generated streaming outputs
+make help          # list targets
 ```
+
+Optional XGBoost/CatBoost/LightGBM comparisons are separate experiments and are not required by the serving application. Install `requirements-experiments.txt` before running `python -m src.tree_train`.
 
 ## Tests and verification
 
@@ -243,10 +273,18 @@ The automated tests cover:
 - account-disjoint data splits;
 - raw-to-PCA-to-RBF scoring for all 4,430 stream rows;
 - Kafka producer record and end-marker publishing (using a test double);
-- Spark batch envelope parsing, row-level dead-letter handling, end-marker handling and final output completeness (using a test double for the Spark DataFrame boundary).
+- Spark batch envelope parsing, row-level dead-letter handling, end-marker handling and final output completeness (using a test double for the Spark DataFrame boundary);
+- Prometheus metric exposition and dashboard/configuration JSON validity.
 
 These component integration tests do not replace the required real Docker/Kafka/Spark clean-machine run. Before submission, run `make stream` on a machine with Docker and confirm that the summary reports 4,430 total processed session records (scored plus dead-letter) and that the output files are present.
 
 ## Least certain aspects
 
 The main uncertainty is generalization to future sessions and accounts beyond the supplied synthetic data. The positive class is rare, account-grouped evaluation reduces account overlap, and PCA is now fitted only within training folds; nevertheless, feature drift, synthetic-data patterns and the use of an uncalibrated SVM margin may limit transfer to production. The stream's hidden labels are required to measure actual streaming precision/recall after scoring.
+
+
+## Monitoring references
+
+- [Prometheus: first steps and metric scraping](https://prometheus.io/docs/introduction/first_steps/)
+- [Grafana: Prometheus data source](https://grafana.com/docs/grafana/latest/datasources/prometheus/)
+- [Spark 3.5 monitoring and metrics](https://spark.apache.org/docs/3.5.10/monitoring.html)
