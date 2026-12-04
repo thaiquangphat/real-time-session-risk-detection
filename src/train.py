@@ -20,14 +20,15 @@ from sklearn.metrics import (
     recall_score,
     f1_score,
 )
+from sklearn.metrics import matthews_corrcoef
 
 from src.data.data_module import load_data, split_data, get_cv_splits
 from src.models.svm import build_rbf_svm
 
 
 # configuration
-C_VALUES = [0.1, 1.0, 10.0]
-GAMMA_VALUES = [0.001, 0.01, 0.1]
+C_VALUES = [0.5, 1.0, 1.5, 2.0, 10.0]
+GAMMA_VALUES = [0.005, 0.01, 0.015, 0.02, 0.1]
 N_COMPONENTS = 14
 RANDOM_STATE = 42
 MODEL_PATH = Path("artifacts/rbf_svm_pipeline.joblib")
@@ -48,22 +49,23 @@ def cross_validate(data: dict, folds: list) -> tuple[dict, pd.DataFrame]:
         y_train, y_val = data["y_train"][train_idx], data["y_train"][val_idx]
 
         model.fit(X_train, y_train)
-        val_scores = model.decision_function(X_val)
-        scores.append({**params, "fold": fold_id, "fold_ap": average_precision_score(y_val, val_scores)})
+        val_predictions = model.predict(X_val)
+        scores.append({**params, "fold": fold_id, "fold_mcc": matthews_corrcoef(y_val, val_predictions)})
 
     fold_results = pd.DataFrame(scores)
     results = fold_results.groupby(["C", "gamma"], as_index=False).agg(
-        mean_ap=("fold_ap", "mean"),
-        std_ap=("fold_ap", "std"),
-    ).sort_values(["mean_ap", "std_ap"], ascending=[False, True]).reset_index(drop=True)
+        mean_mcc=("fold_mcc", "mean"),
+        std_mcc=("fold_mcc", "std"),
+    ).sort_values(["mean_mcc", "std_mcc"], ascending=[False, True]).reset_index(drop=True)
 
     best_row = results.iloc[0]
     best_params = {"C": float(best_row["C"]), "gamma": float(best_row["gamma"])}
 
     print("\n=== ACCOUNT-GROUPED CROSS-VALIDATION ===")
-    print(results.to_string(index=False, formatters={"mean_ap": "{:.4f}".format, "std_ap": "{:.4f}".format}))
+    print(results.to_string(index=False, formatters={"mean_mcc": "{:.4f}".format, "std_mcc": "{:.4f}".format}))
     print(f"\nBest parameters: {best_params}")
     return best_params, results
+
 
 
 # select classification threshold using validation data
@@ -159,7 +161,7 @@ def train() -> None:
             "validation_rows": int(len(data["y_val"])),
             "test_rows": int(len(data["y_test"])),
             "train_accounts": int(len(np.unique(data["groups_train"]))),
-            "best_cv_average_precision": float(cv_results.iloc[0]["mean_ap"]),
+            "best_cv_mcc": float(cv_results.iloc[0]["mean_mcc"]),
         },
     }
     MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -178,8 +180,8 @@ def train() -> None:
         "model": "RBF SVM",
         "C": best_params["C"],
         "gamma": best_params["gamma"],
-        "cv_ap": float(cv_results.iloc[0]["mean_ap"]),
-        "cv_ap_std": float(cv_results.iloc[0]["std_ap"]),
+        "cv_mcc": float(cv_results.iloc[0]["mean_mcc"]),
+        "cv_mcc_std": float(cv_results.iloc[0]["std_mcc"]),
         "val_ap": validation_metrics["average_precision"],
         "test_ap": test_metrics["average_precision"],
         "test_precision": test_metrics["precision"],
