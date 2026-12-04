@@ -8,8 +8,7 @@ An end-to-end session-risk classification and streaming inference project. The s
 .
 ├── ASSIGNMENT.md
 ├── artifacts/
-│   ├── rbf_svm_pre_feature_update.joblib   # legacy model; not used by streaming
-│   └── linear_svm_pre_feature_update.joblib # legacy comparison; not used by streaming
+│   ├── rbf_svm_pipeline.joblib             # trained model for inference
 ├── data/raw/
 │   ├── sessions_train.csv
 │   └── stream_sessions.csv
