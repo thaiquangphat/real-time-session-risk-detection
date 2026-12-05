@@ -5,3 +5,7 @@ __pycache__/
 .sparkStaging/
 outputs/streaming/checkpoint/
 outputs/streaming/batches/
+
+# Local secrets
+.env
+!.env.example

@@ -1,0 +1,162 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" modified="2026-12-05T00:00:00.000Z" agent="OpenAI" version="24.7.17" type="device">
+  <diagram id="session-risk-pipeline" name="Session Risk Pipeline">
+    <mxGraphModel dx="1800" dy="1040" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1800" pageHeight="1040" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="bg" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;" vertex="1" parent="1">
+          <mxGeometry x="0" y="0" width="1800" height="1040" as="geometry" />
+        </mxCell>
+        <mxCell id="title" value="&lt;b&gt;REAL-TIME SESSION RISK DETECTION&lt;/b&gt;" style="text;html=1;align=center;verticalAlign=middle;fontSize=28;fontColor=#172B45;" vertex="1" parent="1">
+          <mxGeometry x="50" y="22" width="1700" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="From account-aware model development to Kafka replay, Spark inference, and operational monitoring" style="text;html=1;align=center;verticalAlign=middle;fontSize=14;fontColor=#607080;" vertex="1" parent="1">
+          <mxGeometry x="50" y="72" width="1700" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="g_train" value="&lt;b&gt;01 · MODEL TRAINING &amp;amp; SELECTION&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#758494&quot; style=&quot;font-size:10px&quot;&gt;ACCOUNT-AWARE OFFLINE DEVELOPMENT&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8faff;fillOpacity=65;strokeColor=#9db6d4;strokeWidth=2;dashed=1;dashPattern=8 8;arcSize=20;align=left;verticalAlign=top;spacingTop=15;spacingLeft=22;fontSize=15;fontColor=#26384C;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="155" width="740" height="730" as="geometry" />
+        </mxCell>
+        <mxCell id="g_stream" value="&lt;b&gt;02 · STREAMING INFERENCE&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#758494&quot; style=&quot;font-size:10px&quot;&gt;LOCAL REPLAY PIPELINE · DOCKER COMPOSE&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffaf2;fillOpacity=65;strokeColor=#d8b27b;strokeWidth=2;dashed=1;dashPattern=8 8;arcSize=20;align=left;verticalAlign=top;spacingTop=15;spacingLeft=22;fontSize=15;fontColor=#26384C;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="820" y="155" width="940" height="555" as="geometry" />
+        </mxCell>
+        <mxCell id="g_obs" value="&lt;b&gt;03 · OBSERVABILITY&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#758494&quot; style=&quot;font-size:10px&quot;&gt;PROMETHEUS METRICS + LOKI RECORD LOGS&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f4fbfa;fillOpacity=65;strokeColor=#8bbdb8;strokeWidth=2;dashed=1;dashPattern=8 8;arcSize=20;align=left;verticalAlign=top;spacingTop=15;spacingLeft=22;fontSize=15;fontColor=#26384C;connectable=0;" vertex="1" parent="1">
+          <mxGeometry x="820" y="750" width="940" height="245" as="geometry" />
+        </mxCell>
+        <mxCell id="train_data" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#4776b8&quot;&gt;CSV&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Labeled sessions&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;data/raw/sessions_train.csv&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef4ff;strokeColor=#4776b8;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="255" width="190" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="split" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#4776b8&quot;&gt;GROUP SPLIT&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Account-aware split&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;70% train · 15% val&lt;br&gt;15% held-out test&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef4ff;strokeColor=#4776b8;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="325" y="255" width="200" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="features" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#4776b8&quot;&gt;PANDAS / SKLEARN&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Feature pipeline&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;sensor · time · permissions&lt;br&gt;user-agent + raw fields&lt;br&gt;impute · encode · scale&lt;br&gt;PCA · 14 components&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef4ff;strokeColor=#4776b8;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="560" y="240" width="180" height="135" as="geometry" />
+        </mxCell>
+        <mxCell id="cv" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#8065ad&quot;&gt;SCIKIT-LEARN&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Grouped CV search&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;4-fold grouped CV&lt;br&gt;StratifiedGroupKFold&lt;br&gt;25 pairs · select by MCC&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f2effb;strokeColor=#8065ad;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="560" y="475" width="180" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="fit" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#4776b8&quot;&gt;SVC&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Final RBF SVM&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;fit on training split&lt;br&gt;class_weight = balanced&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eef4ff;strokeColor=#4776b8;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="325" y="480" width="200" height="105" as="geometry" />
+        </mxCell>
+        <mxCell id="evaluate" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#8065ad&quot;&gt;VALIDATION / TEST&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Threshold &amp;amp; evaluation&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;validation: max F1 threshold&lt;br&gt;test: held-out evaluation&lt;br&gt;precision · recall · F1 · AP&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f2effb;strokeColor=#8065ad;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="470" width="190" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="bundle" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#43855a&quot;&gt;JOBLIB BUNDLE&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Packaged inference model&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;preprocessor + RBF SVM + threshold&lt;br&gt;artifacts/rbf_svm_pipeline.joblib&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eaf6ee;strokeColor=#43855a;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="715" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="reports" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#8065ad&quot;&gt;CSV / JSON / PNG&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Evaluation reports&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;CV results · validation · held-out test&lt;br&gt;reports/model/&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f2effb;strokeColor=#8065ad;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="435" y="715" width="305" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="stream_data" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#c07a24&quot;&gt;CSV REPLAY&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Unlabelled sessions&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;data/raw/stream_sessions.csv&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff6e8;strokeColor=#c07a24;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="265" width="175" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="producer" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#c07a24&quot;&gt;PYTHON&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Python producer&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;JSON event per row&lt;br&gt;record_id + end marker&lt;br&gt;0.1 s replay delay&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff6e8;strokeColor=#c07a24;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="265" width="180" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="kafka" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#c07a24&quot;&gt;KAFKA&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Kafka topic&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;1 partition&lt;br&gt;ordered replay&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff6e8;strokeColor=#c07a24;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1305" y="265" width="145" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="spark" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#c07a24&quot;&gt;SPARK&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Spark Structured Streaming&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;checkpointed micro-batches&lt;br&gt;1-second trigger · max 250 offsets&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff6e8;strokeColor=#c07a24;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1490" y="250" width="225" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="scoring" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#43855a&quot;&gt;SCIKIT-LEARN MODEL&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Model inference&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;load packaged preprocessor + PCA&lt;br&gt;RBF SVM decision margin&lt;br&gt;apply stored decision threshold&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eaf6ee;strokeColor=#43855a;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1270" y="465" width="270" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="scored" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#8065ad&quot;&gt;CSV / JSON&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Scored output&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;scored_sessions.csv&lt;br&gt;stream_summary.json&lt;br&gt;score · label · warnings&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f2effb;strokeColor=#8065ad;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="465" width="155" height="125" as="geometry" />
+        </mxCell>
+        <mxCell id="dlq" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#b95d56&quot;&gt;dead_letter.csv&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Dead-letter output&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;invalid envelopes + failed rows&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff0ef;strokeColor=#b95d56;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1270" y="610" width="270" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="metrics" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#25847f&quot;&gt;/metrics · :8000&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Metrics endpoint&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;application counters + latency&lt;br&gt;Spark driver metrics servlet&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#edf8f7;strokeColor=#25847f;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="860" y="820" width="230" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="prom" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#25847f&quot;&gt;:9090&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Prometheus&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;scrapes app + Spark targets&lt;br&gt;time-series storage&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#edf8f7;strokeColor=#25847f;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1155" y="785" width="210" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="grafana" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#25847f&quot;&gt;:3000&lt;/div&gt;&lt;div style=&quot;font-size:16px;font-weight:bold;color:#1F2937;margin-top:5px&quot;&gt;Grafana dashboard&lt;/div&gt;&lt;div style=&quot;font-size:11px;color:#607080;margin-top:6px;line-height:1.35&quot;&gt;throughput · latency · warnings&lt;br&gt;score margins · target health&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#edf8f7;strokeColor=#25847f;strokeWidth=2;arcSize=16;align=center;verticalAlign=middle;spacing=7;fontSize=13;fontColor=#1F2937;shadow=1;" vertex="1" parent="1">
+          <mxGeometry x="1470" y="825" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="spark_ui_note" value="&lt;b&gt;Diagnostics:&lt;/b&gt; Spark Web UI at &lt;b&gt;:4040&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#A9C8C4;strokeWidth=1;dashed=1;arcSize=8;align=center;verticalAlign=middle;fontSize=10;fontColor=#52716E;" vertex="1" parent="1">
+          <mxGeometry x="860" y="940" width="260" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="footer" value="The current implementation is a local, finite CSV replay — not a deployed REST service or cloud/Kubernetes deployment." style="text;html=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#6B7785;" vertex="1" parent="1">
+          <mxGeometry x="50" y="1000" width="1700" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="e_train_data" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="train_data" target="split">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_split_features" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="split" target="features">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_features_cv" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="features" target="cv">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cv_fit" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="cv" target="fit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fit_eval" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="fit" target="evaluate">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_eval_bundle" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="evaluate" target="bundle">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_eval_reports" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="evaluate" target="reports">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="175" y="660" />
+              <mxPoint x="587" y="660" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_bundle_scoring" value="MODEL BUNDLE" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2.5;strokeColor=#43855A;" edge="1" parent="1" source="bundle" target="scoring">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="765" />
+              <mxPoint x="800" y="527" />
+              <mxPoint x="1240" y="527" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_stream_data_prod" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="stream_data" target="producer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_prod_kafka" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="producer" target="kafka">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_kafka_spark" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="kafka" target="spark">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_spark_score" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="spark" target="scoring">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1602" y="410" />
+              <mxPoint x="1405" y="410" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_score_out" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#526579;" edge="1" parent="1" source="scoring" target="scored">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_score_dlq" value="row errors" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#B95D56;dashed=1;dashPattern=7 5;" edge="1" parent="1" source="scoring" target="dlq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_score_prom" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#25847F;dashed=1;dashPattern=7 5;" edge="1" parent="1" source="scoring" target="metrics">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1715" y="312" />
+              <mxPoint x="1738" y="810" />
+              <mxPoint x="1280" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e_metrics_prom" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#25847F;dashed=1;dashPattern=7 5;" edge="1" parent="1" source="metrics" target="prom">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_prom_grafana" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#25847F;dashed=1;dashPattern=7 5;" edge="1" parent="1" source="prom" target="grafana">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      <mxCell id="loki" value="&lt;div style=&quot;font-size:10px;font-weight:bold;letter-spacing:0.5px;color:#25847f&quot;&gt;GRAFANA LOKI&lt;/div&gt;&lt;div style=&quot;font-size:17px;font-weight:bold;color:#26384c&quot;&gt;Record-level logs&lt;/div&gt;&lt;div style=&quot;font-size:12px;color:#607080&quot;&gt;:3100 · structured JSON&lt;/div&gt;&lt;div style=&quot;font-size:12px;color:#607080&quot;&gt;raw input + SVM predictions&lt;/div&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#edf8f7;strokeColor=#25847f;strokeWidth=2;arcSize=14;align=center;verticalAlign=middle;spacing=8;fontSize=15;fontColor=#26384c;" vertex="1" parent="1"><mxGeometry x="1155" y="885" width="210" height="90" as="geometry" /></mxCell><mxCell id="e_score_loki" value="record JSON push" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#25847F;dashed=1;dashPattern=6 4;fontColor=#25847F;fontSize=11;labelBackgroundColor=#F4FBFA;" edge="1" parent="1" source="scoring" target="loki"><mxGeometry relative="1" as="geometry" /></mxCell><mxCell id="e_loki_grafana" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=1.8;strokeColor=#25847F;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="loki" target="grafana"><mxGeometry relative="1" as="geometry" /></mxCell></root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.feature_pipeline import parse_client_ua, parse_permissions, sensor_payload_is_valid
+from src.streaming.loki import LokiClient
 from src.streaming.metrics import (
     BATCH_DURATION,
     BATCHES_PROCESSED,
@@ -59,6 +60,7 @@ class SparkScoringConsumer:
         self.metrics_thread = None
         self.scored_batches = output_dir / "batches" / "scored"
         self.dead_letter_batches = output_dir / "batches" / "dead_letter"
+        self.loki_client = LokiClient.from_env()
 
         if not model_path.exists():
             raise FileNotFoundError(f"Inference model bundle not found: {model_path}. Run `make train` first to create the model bundle.")
@@ -174,6 +176,7 @@ class SparkScoringConsumer:
             "record_id": item["record_id"],
             "session_id": raw.get("session_id", ""),
             "account_id": raw.get("account_id", ""),
+            "raw_record": raw,
             "event_ts": raw.get("event_ts", ""),
             "risk_score": score,
             "risk_score_type": "svm_decision_function_margin",
@@ -204,6 +207,7 @@ class SparkScoringConsumer:
                     "record_id": item["record_id"],
                     "session_id": raw.get("session_id", ""),
                     "account_id": raw.get("account_id", ""),
+                    "raw_record": raw,
                     "event_ts": raw.get("event_ts", ""),
                     "risk_score": float(score),
                     "risk_score_type": "svm_decision_function_margin",
@@ -285,6 +289,12 @@ class SparkScoringConsumer:
             self._atomic_write_jsonl(self.scored_batches / f"batch-{batch_id:08d}.jsonl", scored)
         if dead_letters:
             self._atomic_write_jsonl(self.dead_letter_batches / f"batch-{batch_id:08d}.jsonl", dead_letters)
+
+        # Loki is an observability sink, not the source of truth. The durable
+        # local JSONL files are written first, and a Loki outage never aborts scoring.
+        loki_client = getattr(self, "loki_client", None)
+        if loki_client is not None:
+            loki_client.push_batch(scored, dead_letters, batch_id)
 
         # Update counters only after the corresponding batch outputs are written.
         RECORDS_RECEIVED.inc(records_received)

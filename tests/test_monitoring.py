@@ -36,9 +36,20 @@ def test_grafana_dashboard_configuration_is_valid():
     assert "Dead-letter records" in titles
     assert "Scoring throughput" in titles
     assert "Data-quality warnings" in titles
+    assert "Recent scored sessions — raw input + prediction" in titles
+    assert "Dead-letter records — details" in titles
+    assert "Loki metrics target" in titles
 
 
 def test_prometheus_scrapes_application_and_spark_targets():
     config = (ROOT / "monitoring" / "prometheus.yml").read_text(encoding="utf-8")
     assert 'targets: ["pipeline:8000"]' in config
     assert 'targets: ["pipeline:4040"]' in config
+    assert 'targets: ["loki:3100"]' in config
+
+
+def test_loki_is_provisioned_as_a_grafana_datasource():
+    config_path = ROOT / "monitoring" / "grafana" / "provisioning" / "datasources" / "loki.yml"
+    config = config_path.read_text(encoding="utf-8")
+    assert "uid: loki" in config
+    assert "url: http://loki:3100" in config

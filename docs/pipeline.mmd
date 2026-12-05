@@ -1,0 +1,29 @@
+flowchart LR
+  subgraph TRAIN["01 · Model training & selection"]
+    A["Labeled sessions<br/>sessions_train.csv"] --> B["Account-aware split<br/>train / validation / test"]
+    B --> C["Raw feature pipeline<br/>sensor · timestamp · permissions · user-agent<br/>impute · encode · scale · PCA-14"]
+    C --> D["4-fold StratifiedGroupKFold<br/>25 parameter pairs · select by MCC"]
+    D --> E["Final RBF SVM<br/>class_weight = balanced"]
+    E --> F["Validation threshold by max F1<br/>held-out test evaluation"]
+    F --> G["Model bundle<br/>preprocessor + SVM + threshold"]
+    F --> H["Evaluation reports<br/>CV · validation · test"]
+  end
+
+  subgraph STREAM["02 · Streaming inference · Docker Compose"]
+    I["Unlabelled sessions<br/>stream_sessions.csv"] --> J["Python Kafka producer<br/>JSON envelope · record_id · end marker<br/>0.1 s replay delay"]
+    J --> K[("Kafka topic<br/>one ordered partition")]
+    K --> L["Spark Structured Streaming<br/>checkpointed micro-batches"]
+    L --> M["Model inference<br/>same preprocessor + PCA<br/>RBF SVM margin + threshold"]
+    M --> N["scored_sessions.csv<br/>stream_summary.json"]
+    M -. "invalid / failed rows" .-> O["dead_letter.csv"]
+  end
+  G --> M
+
+  subgraph OBS["03 · Observability"]
+    P["Application + Spark metrics<br/>throughput · latency · warnings · score margins"] --> Q["Prometheus<br/>:9090 · time-series"]
+    R["Grafana Loki<br/>:3100 · structured per-record JSON<br/>raw fields + predictions + dead letters"] --> S["Grafana dashboard<br/>:3000 · metric panels + record logs"]
+    Q --> S
+    T["Spark Web UI<br/>:4040 · runtime diagnostics"]
+  end
+  M -. "metrics endpoint :8000" .-> P
+  M -. "structured JSON push" .-> R

@@ -21,12 +21,14 @@ prepare-model: build
 	$(DOCKER) compose run --rm --no-deps pipeline python -m src.export_model
 
 monitor-up:
-	$(DOCKER) compose up -d prometheus grafana
+	$(DOCKER) compose up -d prometheus loki grafana
+	$(DOCKER) compose restart grafana prometheus
 	@echo "Grafana:    http://localhost:3000"
 	@echo "Prometheus: http://localhost:9090"
+	@echo "Loki:      http://localhost:3100/ready"
 
 monitor-down:
-	$(DOCKER) compose stop grafana prometheus
+	$(DOCKER) compose stop grafana loki prometheus
 
 # Run Kafka -> Spark -> SVM with monitoring enabled.
 stream: prepare-model monitor-up
@@ -54,7 +56,7 @@ help:
 	@echo "make build          Build the application image"
 	@echo "make train          Train RBF SVM"
 	@echo "make prepare-model  Validate the trained model bundle"
-	@echo "make monitor-up     Start Grafana and Prometheus"
+	@echo "make monitor-up     Start Grafana, Prometheus, and Loki"
 	@echo "make monitor-down   Stop monitoring services"
 	@echo "make stream         Run Kafka -> Spark -> SVM"
 	@echo "make test           Run tests"

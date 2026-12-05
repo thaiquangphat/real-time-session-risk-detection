@@ -1,0 +1,44 @@
+digraph SessionRisk {
+  graph [rankdir=LR, bgcolor="white", pad="0.3", nodesep="0.42", ranksep="0.58", splines=ortho,
+         fontname="Arial", fontsize=22, labelloc="t", label="REAL-TIME SESSION RISK DETECTION"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=10, margin="0.17,0.12", color="#526579", penwidth=1.4];
+  edge [fontname="Arial", fontsize=9, color="#526579", penwidth=1.4, arrowsize=0.75];
+  subgraph cluster_training {
+    label="1  MODEL TRAINING & SELECTION"; style="rounded,dashed,filled"; color="#9DB6D4"; fillcolor="#F8FAFF"; penwidth=1.5;
+    train [label="Labeled sessions\nsessions_train.csv", fillcolor="#EEF4FF"];
+    split [label="Account-aware split\n70 / 15 / 15 by account_id", fillcolor="#EEF4FF"];
+    features [label="Feature pipeline\nsensor · time · permissions · user-agent\nimpute · encode · scale · PCA-14", fillcolor="#EEF4FF"];
+    cv [label="4-fold StratifiedGroupKFold\n25 parameter pairs\nselect by mean MCC", fillcolor="#F2EFFB"];
+    fit [label="Final RBF SVM\nfit on training split\nbalanced classes", fillcolor="#EEF4FF"];
+    eval [label="Validation threshold by max F1\nheld-out test evaluation", fillcolor="#F2EFFB"];
+    bundle [label="Model bundle\npreprocessor + SVM + threshold", fillcolor="#EAF6EE", color="#43855A"];
+    reports [label="Evaluation reports\nCV · validation · test", fillcolor="#F2EFFB", color="#8065AD"];
+    train -> split -> features -> cv -> fit -> eval -> bundle;
+    eval -> reports;
+  }
+  subgraph cluster_stream {
+    label="2  STREAMING INFERENCE · LOCAL DOCKER COMPOSE"; style="rounded,dashed,filled"; color="#D8B27B"; fillcolor="#FFFAF2"; penwidth=1.5;
+    csv [label="Unlabelled sessions\nstream_sessions.csv", fillcolor="#FFF6E8"];
+    producer [label="Python Kafka producer\nJSON · record_id · end marker\n0.1 s replay delay", fillcolor="#FFF6E8"];
+    kafka [shape=cylinder, label="Kafka topic\n1 partition", fillcolor="#FFF0D8", color="#C07A24"];
+    spark [label="Spark Structured Streaming\ncheckpointed micro-batches", fillcolor="#FFF6E8"];
+    scoring [label="Load model bundle\nsame preprocessor + PCA\nRBF SVM margin + threshold", fillcolor="#EAF6EE", color="#43855A"];
+    scored [label="scored_sessions.csv\nstream_summary.json", fillcolor="#F2EFFB", color="#8065AD"];
+    dlq [label="dead_letter.csv\ninvalid envelopes / row scoring failures", fillcolor="#FFF0EF", color="#B95D56"];
+    csv -> producer -> kafka -> spark -> scoring -> scored;
+    scoring -> dlq [style=dashed, color="#B95D56", label="row errors"];
+  }
+  bundle -> scoring [color="#43855A", penwidth=2.2, label="packaged model"];
+  subgraph cluster_obs {
+    label="3  OBSERVABILITY"; style="rounded,dashed,filled"; color="#8BBDB8"; fillcolor="#F4FBFA"; penwidth=1.5;
+    appmetrics [label="Application + Spark metrics\nlatency · throughput · score margins", fillcolor="#EDF8F7", color="#25847F"];
+    prom [label="Prometheus\n:9090\nmetrics + time-series", fillcolor="#EDF8F7", color="#25847F"];
+    loki [label="Grafana Loki\n:3100\nper-record JSON events\nraw fields + predictions", fillcolor="#EDF8F7", color="#25847F"];
+    grafana [label="Grafana dashboard\n:3000\nmetrics panels + record logs", fillcolor="#EDF8F7", color="#25847F"];
+    sparkui [label="Spark Web UI :4040", fillcolor="#FFFFFF", color="#8BBDB8"];
+    appmetrics -> prom -> grafana;
+    loki -> grafana;
+  }
+  scoring -> appmetrics [style=dashed, color="#25847F", label="Prometheus scrape endpoint"];
+  scoring -> loki [style=dashed, color="#25847F", label="structured JSON push"];
+}

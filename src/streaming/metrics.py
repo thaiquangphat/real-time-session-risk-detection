@@ -64,6 +64,14 @@ MODEL_THRESHOLD = Gauge(
     "session_risk_model_threshold",
     "Decision threshold loaded with the selected RBF SVM.",
 )
+LOKI_RECORDS_PUSHED = Counter(
+    "session_risk_loki_records_pushed",
+    "Structured inference records successfully sent to Grafana Loki.",
+)
+LOKI_PUSH_FAILURES = Counter(
+    "session_risk_loki_push_failures",
+    "Spark micro-batch log pushes that failed after retries.",
+)
 LAST_BATCH_TIMESTAMP = Gauge(
     "session_risk_last_batch_timestamp_seconds",
     "Unix timestamp when the most recent Spark micro-batch completed.",

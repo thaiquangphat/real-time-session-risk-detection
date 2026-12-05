@@ -36,7 +36,9 @@ services:
       STREAM_OUTPUT_DIR: outputs/streaming
       SPARK_VERSION: 3.5.10
       MAX_OFFSETS_PER_TRIGGER: 250
-      STREAM_DELAY_SECONDS: 0.005
+      STREAM_DELAY_SECONDS: 0.1
+      LOKI_ENABLED: "true"
+      LOKI_URL: http://loki:3100
       LOG_LEVEL: INFO
       PROMETHEUS_METRICS_ENABLED: "true"
       PROMETHEUS_METRICS_PORT: 8000
@@ -53,6 +55,8 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
+      loki:
+        condition: service_started
     command: ["python", "-m", "src.streaming.run_pipeline"]
     restart: "no"
 
@@ -71,6 +75,16 @@ services:
       - prometheus-data:/prometheus
     restart: unless-stopped
 
+  loki:
+    image: grafana/loki:3.5.0
+    command: ["-config.file=/etc/loki/loki.yml"]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:12.1.1
     ports:
@@ -85,8 +99,10 @@ services:
       - grafana-data:/var/lib/grafana
     depends_on:
       - prometheus
+      - loki
     restart: unless-stopped
 
 volumes:
   prometheus-data:
   grafana-data:
+  loki-data:

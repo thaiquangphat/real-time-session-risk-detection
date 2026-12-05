@@ -128,6 +128,9 @@ def test_spark_batch_scoring_end_marker_and_output_completeness(tmp_path):
     assert set(scored["session_id"]) == {"s1", "s2"}
     assert (scored["status"] == "scored_with_warnings").sum() == 1
     assert len(dead) == 1
+    scored_batch = tmp_path / "batches" / "scored" / "batch-00000000.jsonl"
+    scored_batch_records = [json.loads(line) for line in scored_batch.read_text().splitlines()]
+    assert scored_batch_records[0]["raw_record"]["session_id"] in {"s1", "s2"}
     assert summary["input_records_processed"] == 3
     assert summary["scored_records"] == 2
     assert summary["dead_letter_records"] == 1

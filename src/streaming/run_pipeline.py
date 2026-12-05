@@ -21,7 +21,7 @@ MODEL_PATH = Path(os.getenv("MODEL_BUNDLE_PATH", "artifacts/rbf_svm_pipeline.job
 OUTPUT_DIR = Path(os.getenv("STREAM_OUTPUT_DIR", "outputs/streaming"))
 BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 TOPIC_PREFIX = os.getenv("KAFKA_TOPIC", "session-risk-events")
-STREAM_DELAY_SECONDS = float(os.getenv("STREAM_DELAY_SECONDS", "0.005"))
+STREAM_DELAY_SECONDS = float(os.getenv("STREAM_DELAY_SECONDS", "0.1"))
 
 
 def ensure_topic(bootstrap_servers: str, topic: str) -> None:
